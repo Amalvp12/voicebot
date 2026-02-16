@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice Assistant</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: white;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            text-align: center;
+            padding: 15px;
+            background: #020617;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        #chat {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;       
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+
+            /* NEW */
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .bubble {
+            max-width: 75%;
+            padding: 12px;
+            border-radius: 12px;
+            line-height: 1.4;
+            font-size: 14px;
+            white-space: pre-wrap;
+        }
+
+        .user {
+            align-self: flex-end;
+            background: #2563eb;
+            border-bottom-right-radius: 2px;
+        }
+
+        .bot {
+            align-self: flex-start;
+            background: #1e293b;
+            border-bottom-left-radius: 2px;
+        }
+
+        footer {
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            background: #020617;
+        }
+
+        .mic-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: none;
+            background: #2563eb;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .mic-btn.listening {
+            background: #dc2626;
+            box-shadow: 0 0 20px #dc2626;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 12px;
+            opacity: 0.7;
+            padding-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<header>Voice Assistant</header>
+
+<div id="chat"></div>
+<div class="status" id="status">Tap the mic to speak</div>
+
+<footer>
+    <button id="mic" class="mic-btn" onclick="startListening()">🎤</button>
+</footer>
+
+<script>
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = "en-US";
+
+    const micBtn = document.getElementById("mic");
+    const chat = document.getElementById("chat");
+    const status = document.getElementById("status");
+
+    function addBubble(text, sender) {
+        const div = document.createElement("div");
+        div.className = "bubble " + sender;
+        div.innerText = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function startListening() {
+        recognition.start();
+        micBtn.classList.add("listening");
+        status.innerText = "Listening...";
+    }
+
+    recognition.onresult = function(event) {
+        const text = event.results[0][0].transcript;
+        addBubble(text, "user");
+        status.innerText = "Thinking...";
+
+        fetch("/chat", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ text: text })
+        })
+        .then(res => res.json())
+        .then(data => {
+            addBubble(data.reply, "bot");
+            status.innerText = "Speaking...";
+            micBtn.classList.remove("listening");
+
+            const speech = new SpeechSynthesisUtterance(data.reply);
+            window.speechSynthesis.speak(speech);
+
+            speech.onend = () => {
+                status.innerText = "Tap the mic to speak";
+            };
+        });
+    };
+
+    recognition.onerror = function() {
+        micBtn.classList.remove("listening");
+        status.innerText = "Could not hear you. Try again.";
+    };
+</script>
+
+</body>
+</html>
